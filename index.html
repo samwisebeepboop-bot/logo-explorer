@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logo Explorer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { 
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    background: #1a1a1a; 
+    color: #e0e0e0;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 300px;
+    min-width: 300px;
+    background: #111;
+    border-right: 1px solid #2a2a2a;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #sidebar h1 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #888;
+    padding: 20px 20px 14px;
+    border-bottom: 1px solid #2a2a2a;
+  }
+  #mode-tabs {
+    display: flex;
+    border-bottom: 1px solid #2a2a2a;
+  }
+  .mode-tab {
+    flex: 1;
+    padding: 10px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    cursor: pointer;
+    color: #555;
+    border: none;
+    background: transparent;
+    transition: color 0.15s, background 0.15s;
+  }
+  .mode-tab.active {
+    color: #fff;
+    background: #222;
+  }
+  .mode-tab:hover:not(.active) { color: #aaa; background: #1a1a1a; }
+
+  #controls {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  #controls::-webkit-scrollbar { width: 4px; }
+  #controls::-webkit-scrollbar-track { background: #111; }
+  #controls::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+  .section {
+    margin-bottom: 20px;
+  }
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #555;
+    margin-bottom: 12px;
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .ctrl-label {
+    font-size: 12px;
+    color: #999;
+    min-width: 100px;
+  }
+  .ctrl-val {
+    font-size: 12px;
+    color: #fff;
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: #333;
+    border-radius: 2px;
+    outline: none;
+    margin-top: 4px;
+    margin-bottom: 2px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  .color-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .color-btn {
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .color-btn.active { border-color: #fff; transform: scale(1.15); }
+  .color-btn:hover:not(.active) { transform: scale(1.1); }
+
+  #action-row {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px;
+    border-top: 1px solid #2a2a2a;
+  }
+  .btn {
+    flex: 1;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: #fff; color: #111; }
+  .btn-secondary { background: #2a2a2a; color: #ccc; }
+  .btn-accent { background: #3a6fff; color: #fff; }
+
+  /* ── Gallery strip ── */
+  #gallery {
+    width: 80px;
+    min-width: 80px;
+    background: #0e0e0e;
+    border-right: 1px solid #2a2a2a;
+    overflow-y: auto;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #gallery::-webkit-scrollbar { width: 3px; }
+  #gallery::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+  .gallery-thumb {
+    width: 68px; height: 68px;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.15s, transform 0.1s;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .gallery-thumb:hover { border-color: #555; transform: scale(1.04); }
+  .gallery-thumb.active { border-color: #fff; }
+  .gallery-thumb canvas { width: 64px !important; height: 64px !important; }
+
+  /* ── Main canvas area ── */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a1a;
+    gap: 20px;
+    position: relative;
+  }
+  #canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #bg-toggle {
+    position: absolute;
+    top: -36px;
+    right: 0;
+    display: flex;
+    gap: 6px;
+  }
+  .bg-btn {
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    border: 2px solid #333;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .bg-btn.active { border-color: #fff; }
+  .bg-white { background: #fff; }
+  .bg-gray  { background: #aaa; }
+  .bg-black { background: #111; }
+  #main-canvas {
+    border-radius: 8px;
+    display: block;
+  }
+  #size-label {
+    font-size: 11px;
+    color: #555;
+    letter-spacing: 0.08em;
+  }
+
+  /* select */
+  select {
+    background: #222;
+    color: #ddd;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 5px 8px;
+    font-size: 12px;
+    width: 100%;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: #555; }
+
+  /* checkbox */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .check-row input[type=checkbox] { width: 14px; height: 14px; cursor: pointer; }
+  .check-row label { font-size: 12px; color: #999; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <h1>Logo Explorer</h1>
+
+  <div id="mode-tabs">
+    <button class="mode-tab active" onclick="setMode(0)">Orbital</button>
+    <button class="mode-tab" onclick="setMode(1)">Slash</button>
+    <button class="mode-tab" onclick="setMode(2)">Petal</button>
+    <button class="mode-tab" onclick="setMode(3)">Crescent</button>
+    <button class="mode-tab" onclick="setMode(4)">Arc</button>
+  </div>
+
+  <div id="controls"></div>
+
+  <div id="action-row">
+    <button class="btn btn-secondary" onclick="randomize()">Rnd</button>
+    <button class="btn btn-secondary" onclick="saveThumb()">Save</button>
+    <button class="btn btn-primary" onclick="exportSVG()">SVG</button>
+    <button class="btn btn-accent" onclick="exportPNG()">PNG</button>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<div id="gallery"></div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="canvas-wrap">
+    <div id="bg-toggle">
+      <div class="bg-btn bg-white active" onclick="setBg('white',this)"></div>
+      <div class="bg-btn bg-gray"  onclick="setBg('#aaa',this)"></div>
+      <div class="bg-btn bg-black" onclick="setBg('#111',this)"></div>
+    </div>
+    <canvas id="main-canvas" width="600" height="600"></canvas>
+  </div>
+  <div id="size-label">600 × 600 — preview</div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+let currentMode = 0;
+let bgColor = 'white';
+let savedThumbs = [];
+
+// Per-mode param stores
+const params = [
+  // 0: Orbital — circle with boldly cut interior negative space
+  {
+    outerR: 42,     innerR: 22,    cutAngle: 110,
+    cutSoftness: 0.0,
+    rotation: -15,  cutOffset: 0,
+    fgColor: '#111111', bgC: 'white',
+    invertColors: false,
+  },
+  // 1: Slash — circle bisected by a bold wedge/bar
+  {
+    outerR: 44,     slashW: 14,    slashAngle: 68,
+    slashCurve: 0,  rotation: -20,
+    twoSlash: false, slashGap: 8,
+    fgColor: '#111111',
+  },
+  // 2: Petal — 4-petal vesica negative space (like Anthropic/your ref)
+  {
+    outerR: 44,  petalCount: 4,  petalDepth: 62,
+    petalWidth: 55, rotation: 0, rounded: true,
+    squeeze: 0,
+    fgColor: '#111111',
+  },
+  // 3: Crescent — bold crescent / eclipse
+  {
+    outerR: 44,  innerR: 34,  offsetX: 12, offsetY: 0,
+    rotation: 20,
+    fgColor: '#f5f5f5', bgC: '#111',
+  },
+  // 4: Arc segments — bold arc blocks that imply a circle
+  {
+    outerR: 44,  innerR: 28,
+    segments: 4, gapDeg: 22,
+    rotation: 0, rounded: true,
+    stagger: false, staggerAmt: 8,
+    fgColor: '#111111',
+  },
+];
+
+// ─────────────────────────────────────────────
+//  CONTROL DEFINITIONS
+// ─────────────────────────────────────────────
+const controlDefs = [
+  // 0: Orbital
+  [
+    { section: 'Form' },
+    { key:'outerR',     label:'Outer radius',     min:20, max:60,  step:0.5 },
+    { key:'innerR',     label:'Inner radius',      min:5,  max:55,  step:0.5 },
+    { key:'cutAngle',   label:'Cut angle (°)',     min:20, max:340, step:1 },
+    { key:'cutSoftness',label:'Cut softness',      min:0,  max:1,   step:0.01 },
+    { key:'rotation',   label:'Rotation (°)',      min:-180,max:180,step:1 },
+    { key:'cutOffset',  label:'Cut offset',        min:-20,max:20,  step:0.5 },
+    { section: 'Color' },
+    { key:'fgColor',    label:'Fill', type:'color', presets:['#111111','#222222','#ffffff','#1a1a2e','#c0392b','#2980b9'] },
+    { key:'invertColors', label:'Invert', type:'checkbox' },
+  ],
+  // 1: Slash
+  [
+    { section: 'Form' },
+    { key:'outerR',     label:'Outer radius',     min:20, max:60,  step:0.5 },
+    { key:'slashW',     label:'Slash width',      min:2,  max:50,  step:0.5 },
+    { key:'slashAngle', label:'Slash angle (°)',  min:0,  max:180, step:1 },
+    { key:'slashCurve', label:'Slash curve',      min:-30,max:30,  step:0.5 },
+    { key:'rotation',   label:'Rotation (°)',     min:-180,max:180,step:1 },
+    { section: 'Options' },
+    { key:'twoSlash',   label:'Double slash', type:'checkbox' },
+    { key:'slashGap',   label:'Slash gap',        min:2,  max:30,  step:0.5 },
+    { section: 'Color' },
+    { key:'fgColor',    label:'Fill', type:'color', presets:['#111111','#ffffff','#c0392b','#2980b9','#1a1a2e','#27ae60'] },
+  ],
+  // 2: Petal
+  [
+    { section: 'Form' },
+    { key:'outerR',      label:'Outer radius',    min:20, max:60,  step:0.5 },
+    { key:'petalCount',  label:'Petal count',     min:2,  max:8,   step:1 },
+    { key:'petalDepth',  label:'Petal depth %',   min:10, max:95,  step:1 },
+    { key:'petalWidth',  label:'Petal width %',   min:10, max:95,  step:1 },
+    { key:'squeeze',     label:'Squeeze',         min:-20,max:20,  step:0.5 },
+    { key:'rotation',    label:'Rotation (°)',    min:-180,max:180,step:1 },
+    { section: 'Options' },
+    { key:'rounded',     label:'Rounded petals', type:'checkbox' },
+    { section: 'Color' },
+    { key:'fgColor',     label:'Fill', type:'color', presets:['#111111','#ffffff','#c0392b','#2980b9','#1a1a2e','#e67e22'] },
+  ],
+  // 3: Crescent
+  [
+    { section: 'Form' },
+    { key:'outerR',     label:'Outer radius',    min:20, max:60,  step:0.5 },
+    { key:'innerR',     label:'Inner radius',    min:10, max:60,  step:0.5 },
+    { key:'offsetX',    label:'Offset X',        min:-30,max:30,  step:0.5 },
+    { key:'offsetY',    label:'Offset Y',        min:-30,max:30,  step:0.5 },
+    { key:'rotation',   label:'Rotation (°)',    min:-180,max:180,step:1 },
+    { section: 'Color' },
+    { key:'fgColor',    label:'Shape fill', type:'color', presets:['#f5f5f5','#ffffff','#111111','#c0392b','#2980b9','#e67e22'] },
+    { key:'bgC',        label:'Background', type:'color', presets:['#111111','#000000','#1a1a2e','#ffffff','#c0392b','#2980b9'] },
+  ],
+  // 4: Arc segments
+  [
+    { section: 'Form' },
+    { key:'outerR',     label:'Outer radius',    min:20, max:60,  step:0.5 },
+    { key:'innerR',     label:'Inner radius',    min:5,  max:55,  step:0.5 },
+    { key:'segments',   label:'Segments',        min:2,  max:12,  step:1 },
+    { key:'gapDeg',     label:'Gap (°)',         min:2,  max:60,  step:1 },
+    { key:'rotation',   label:'Rotation (°)',    min:-180,max:180,step:1 },
+    { section: 'Options' },
+    { key:'rounded',    label:'Rounded caps', type:'checkbox' },
+    { key:'stagger',    label:'Stagger lengths', type:'checkbox' },
+    { key:'staggerAmt', label:'Stagger amount',  min:0,  max:20,  step:0.5 },
+    { section: 'Color' },
+    { key:'fgColor',    label:'Fill', type:'color', presets:['#111111','#ffffff','#c0392b','#2980b9','#1a1a2e','#27ae60'] },
+  ],
+];
+
+// ─────────────────────────────────────────────
+//  BUILD CONTROLS
+// ─────────────────────────────────────────────
+function buildControls(mode) {
+  const container = document.getElementById('controls');
+  container.innerHTML = '';
+  const defs = controlDefs[mode];
+  const p = params[mode];
+
+  let currentSection = null;
+
+  defs.forEach(def => {
+    if (def.section) {
+      currentSection = document.createElement('div');
+      currentSection.className = 'section';
+      const lbl = document.createElement('div');
+      lbl.className = 'section-label';
+      lbl.textContent = def.section;
+      currentSection.appendChild(lbl);
+      container.appendChild(currentSection);
+      return;
+    }
+
+    if (!currentSection) {
+      currentSection = document.createElement('div');
+      currentSection.className = 'section';
+      container.appendChild(currentSection);
+    }
+
+    if (def.type === 'color') {
+      const row = document.createElement('div');
+      row.className = 'ctrl-row';
+      row.innerHTML = `<span class="ctrl-label">${def.label}</span>`;
+      const presetWrap = document.createElement('div');
+      presetWrap.className = 'color-row';
+      def.presets.forEach(c => {
+        const btn = document.createElement('div');
+        btn.className = 'color-btn' + (p[def.key] === c ? ' active' : '');
+        btn.style.background = c;
+        btn.title = c;
+        btn.onclick = () => {
+          p[def.key] = c;
+          presetWrap.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          draw();
+        };
+        presetWrap.appendChild(btn);
+      });
+      currentSection.appendChild(row);
+      currentSection.appendChild(presetWrap);
+      return;
+    }
+
+    if (def.type === 'checkbox') {
+      const row = document.createElement('div');
+      row.className = 'check-row';
+      const id = `chk_${def.key}`;
+      row.innerHTML = `
+        <input type="checkbox" id="${id}" ${p[def.key] ? 'checked' : ''}>
+        <label for="${id}">${def.label}</label>`;
+      row.querySelector('input').addEventListener('change', e => {
+        p[def.key] = e.target.checked;
+        draw();
+      });
+      currentSection.appendChild(row);
+      return;
+    }
+
+    // Slider
+    const wrap = document.createElement('div');
+    const row = document.createElement('div');
+    row.className = 'ctrl-row';
+    const valEl = document.createElement('span');
+    valEl.className = 'ctrl-val';
+    valEl.id = `val_${def.key}`;
+    valEl.textContent = fmtVal(p[def.key]);
+    row.innerHTML = `<span class="ctrl-label">${def.label}</span>`;
+    row.appendChild(valEl);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = def.min; slider.max = def.max; slider.step = def.step;
+    slider.value = p[def.key];
+    slider.addEventListener('input', () => {
+      p[def.key] = parseFloat(slider.value);
+      valEl.textContent = fmtVal(p[def.key]);
+      draw();
+    });
+
+    wrap.appendChild(row);
+    wrap.appendChild(slider);
+    currentSection.appendChild(wrap);
+  });
+}
+
+function fmtVal(v) {
+  if (typeof v === 'boolean') return '';
+  if (Number.isInteger(v)) return v;
+  return v.toFixed(v < 1 ? 2 : 1);
+}
+
+// ─────────────────────────────────────────────
+//  DRAW
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const W = 600, H = 600;
+const SCALE = 5.5; // internal units → pixels
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // background
+  const effectiveBg = (currentMode === 3) ? params[3].bgC : bgColor;
+  ctx.fillStyle = effectiveBg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W/2, H/2);
+
+  switch(currentMode) {
+    case 0: drawOrbital(ctx, params[0]); break;
+    case 1: drawSlash(ctx, params[1]); break;
+    case 2: drawPetal(ctx, params[2]); break;
+    case 3: drawCrescent(ctx, params[3]); break;
+    case 4: drawArc(ctx, params[4]); break;
+  }
+
+  ctx.restore();
+}
+
+function S(v) { return v * SCALE; } // unit to px
+function deg(d) { return d * Math.PI / 180; }
+
+// ── MODE 0: Orbital ────────────────────────────────────────────────────────
+function drawOrbital(ctx, p) {
+  const fg = p.invertColors ? (bgColor === 'white' ? '#fff' : '#111') : p.fgColor;
+  const cutBg = p.invertColors ? p.fgColor : (bgColor === 'white' ? '#ffffff' : bgColor === '#aaa' ? '#aaaaaa' : '#111111');
+
+  ctx.rotate(deg(p.rotation));
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.arc(0, 0, S(p.outerR), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner circle negative space
+  ctx.fillStyle = cutBg;
+  ctx.beginPath();
+  ctx.arc(S(p.cutOffset), 0, S(p.innerR), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wedge cut — a bold slice that eats into the ring
+  const halfAngle = deg(p.cutAngle / 2);
+  const oa = S(p.outerR + 5);
+
+  ctx.fillStyle = cutBg;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, oa, -halfAngle, halfAngle);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ── MODE 1: Slash ─────────────────────────────────────────────────────────
+function drawSlash(ctx, p) {
+  ctx.rotate(deg(p.rotation));
+  ctx.fillStyle = p.fgColor;
+
+  // Full circle
+  ctx.beginPath();
+  ctx.arc(0, 0, S(p.outerR), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cut one or two bold vertical bars through the circle
+  const cutBg = bgColor === 'white' ? '#ffffff' : bgColor === '#aaa' ? '#aaaaaa' : '#111111';
+  ctx.fillStyle = cutBg;
+  ctx.save();
+  ctx.rotate(deg(p.slashAngle));
+
+  const drawBar = (offsetX) => {
+    const hw = S(p.slashW / 2);
+    const h  = S(p.outerR * 2.4);
+    const curve = S(p.slashCurve);
+
+    ctx.beginPath();
+    if (Math.abs(curve) < 1) {
+      ctx.rect(offsetX - hw, -h/2, hw*2, h);
+    } else {
+      // Slight curve on the sides
+      ctx.moveTo(offsetX - hw, -h/2);
+      ctx.bezierCurveTo(offsetX - hw + curve, -h/6, offsetX - hw + curve, h/6, offsetX - hw, h/2);
+      ctx.lineTo(offsetX + hw, h/2);
+      ctx.bezierCurveTo(offsetX + hw + curve, h/6, offsetX + hw + curve, -h/6, offsetX + hw, -h/2);
+      ctx.closePath();
+    }
+    ctx.fill();
+  };
+
+  if (p.twoSlash) {
+    const gap = S(p.slashGap / 2 + p.slashW / 2);
+    drawBar(-gap);
+    drawBar(+gap);
+  } else {
+    drawBar(0);
+  }
+
+  ctx.restore();
+}
+
+// ── MODE 2: Petal ─────────────────────────────────────────────────────────
+function drawPetal(ctx, p) {
+  ctx.rotate(deg(p.rotation));
+  ctx.fillStyle = p.fgColor;
+
+  // Draw solid outer circle first
+  ctx.beginPath();
+  ctx.arc(0, 0, S(p.outerR), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cut petal-shaped voids using lens/vesica intersections
+  const cutBg = bgColor === 'white' ? '#ffffff' : bgColor === '#aaa' ? '#aaaaaa' : '#111111';
+  ctx.fillStyle = cutBg;
+
+  const n = Math.round(p.petalCount);
+  const r = S(p.outerR);
+  const depth = p.petalDepth / 100;
+  const width = p.petalWidth / 100;
+  const sqz = S(p.squeeze);
+
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * Math.PI * 2;
+    const cx = Math.cos(angle) * r * depth;
+    const cy = Math.sin(angle) * r * depth;
+    const petalR = r * (0.4 + width * 0.85);
+
+    ctx.save();
+    ctx.translate(cx + Math.cos(angle) * sqz, cy + Math.sin(angle) * sqz);
+
+    if (p.rounded) {
+      ctx.beginPath();
+      ctx.arc(0, 0, petalR, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Diamond/rhombus petal
+      const pr = petalR * 0.85;
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, -pr * 1.3);
+      ctx.lineTo(pr * 0.7, 0);
+      ctx.lineTo(0, pr * 1.3);
+      ctx.lineTo(-pr * 0.7, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+}
+
+// ── MODE 3: Crescent ──────────────────────────────────────────────────────
+function drawCrescent(ctx, p) {
+  ctx.rotate(deg(p.rotation));
+  ctx.fillStyle = p.fgColor;
+
+  // Outer circle
+  ctx.beginPath();
+  ctx.arc(0, 0, S(p.outerR), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Punch hole to create crescent
+  ctx.fillStyle = p.bgC;
+  ctx.beginPath();
+  ctx.arc(S(p.offsetX), S(p.offsetY), S(p.innerR), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ── MODE 4: Arc Segments ──────────────────────────────────────────────────
+function drawArc(ctx, p) {
+  ctx.rotate(deg(p.rotation));
+
+  const n = Math.round(p.segments);
+  const gapR = deg(p.gapDeg);
+  const sweep = (Math.PI * 2 - gapR * n) / n;
+
+  ctx.fillStyle = p.fgColor;
+
+  for (let i = 0; i < n; i++) {
+    const start = i * (sweep + gapR) - Math.PI / 2;
+    const end = start + sweep;
+    const or = S(p.outerR);
+    const ir = S(p.stagger && i % 2 === 1 ? p.innerR + p.staggerAmt : p.innerR);
+
+    ctx.beginPath();
+    if (p.rounded) {
+      // Rounded arc path using stroke trick — approximate with filled arc + semicircles at ends
+      const lineW = or - ir;
+      const midR = (or + ir) / 2;
+      ctx.arc(0, 0, midR, start, end);
+      ctx.lineWidth = lineW;
+      ctx.strokeStyle = p.fgColor;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    } else {
+      ctx.arc(0, 0, or, start, end);
+      ctx.arc(0, 0, ir, end, start, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+// ─────────────────────────────────────────────
+//  THUMBNAIL CANVAS
+// ─────────────────────────────────────────────
+function drawThumb(canvas, mode, p, bg) {
+  const ctx2 = canvas.getContext('2d');
+  const W2 = canvas.width, H2 = canvas.height;
+  const scaleFactor = W2 / W;
+
+  ctx2.clearRect(0, 0, W2, H2);
+
+  const effectiveBg = (mode === 3) ? p.bgC : bg;
+  ctx2.fillStyle = effectiveBg;
+  ctx2.fillRect(0, 0, W2, H2);
+
+  ctx2.save();
+  ctx2.translate(W2/2, H2/2);
+  ctx2.scale(scaleFactor, scaleFactor);
+
+  const savedBg = bgColor;
+  bgColor = bg;
+  switch(mode) {
+    case 0: drawOrbital(ctx2, p); break;
+    case 1: drawSlash(ctx2, p); break;
+    case 2: drawPetal(ctx2, p); break;
+    case 3: drawCrescent(ctx2, p); break;
+    case 4: drawArc(ctx2, p); break;
+  }
+  bgColor = savedBg;
+  ctx2.restore();
+}
+
+// ─────────────────────────────────────────────
+//  GALLERY
+// ─────────────────────────────────────────────
+function saveThumb() {
+  const snap = {
+    mode: currentMode,
+    params: JSON.parse(JSON.stringify(params[currentMode])),
+    bg: bgColor,
+    id: Date.now(),
+  };
+  savedThumbs.push(snap);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'gallery-thumb';
+  wrap.dataset.id = snap.id;
+
+  const tc = document.createElement('canvas');
+  tc.width = 64; tc.height = 64;
+  wrap.appendChild(tc);
+  drawThumb(tc, snap.mode, snap.params, snap.bg);
+
+  wrap.onclick = () => {
+    document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
+    wrap.classList.add('active');
+    loadSnap(snap);
+  };
+
+  document.getElementById('gallery').appendChild(wrap);
+}
+
+function loadSnap(snap) {
+  currentMode = snap.mode;
+  bgColor = snap.bg;
+  Object.assign(params[snap.mode], snap.params);
+  document.querySelectorAll('.mode-tab').forEach((t, i) => t.classList.toggle('active', i === snap.mode));
+  buildControls(snap.mode);
+  draw();
+}
+
+// ─────────────────────────────────────────────
+//  RANDOMIZE
+// ─────────────────────────────────────────────
+function randomize() {
+  const p = params[currentMode];
+  const defs = controlDefs[currentMode];
+  defs.forEach(def => {
+    if (def.min !== undefined) {
+      p[def.key] = parseFloat((Math.random() * (def.max - def.min) + def.min).toFixed(2));
+    }
+  });
+  buildControls(currentMode);
+  draw();
+}
+
+// ─────────────────────────────────────────────
+//  EXPORT SVG
+// ─────────────────────────────────────────────
+function exportSVG() {
+  const p = params[currentMode];
+  const size = 200;
+  const cx = size / 2;
+  const sc = size / W * SCALE;
+  let inner = '';
+
+  const fgHex = p.fgColor || '#111';
+  const bgHex = bgColor === 'white' ? '#ffffff' : bgColor === '#aaa' ? '#aaaaaa' : '#111111';
+
+  const r = (v) => (v * sc).toFixed(3);
+  const rotate = (d, ox=cx, oy=cx) => `rotate(${d} ${ox} ${oy})`;
+
+  // Very simplified SVG export — correct for modes 0, 2, 3
+  if (currentMode === 0) {
+    const inv = p.invertColors;
+    const shapeFg = inv ? bgHex : fgHex;
+    const shapeHole = inv ? fgHex : bgHex;
+    inner = `
+  <g transform="${rotate(p.rotation)}">
+    <circle cx="${cx}" cy="${cx}" r="${r(p.outerR)}" fill="${shapeFg}"/>
+    <circle cx="${parseFloat(r(p.cutOffset))+cx}" cy="${cx}" r="${r(p.innerR)}" fill="${shapeHole}"/>
+    <path d="M${cx},${cx} L${cx+parseFloat(r(p.outerR+5))},${cx} A${r(p.outerR+5)},${r(p.outerR+5)} 0 0,0 ${cx+parseFloat(r(p.outerR+5))},${cx} Z" fill="${shapeHole}" transform="rotate(${-p.cutAngle/2} ${cx} ${cx})"/>
+  </g>`;
+  } else if (currentMode === 3) {
+    inner = `
+  <g transform="${rotate(p.rotation)}">
+    <circle cx="${cx}" cy="${cx}" r="${r(p.outerR)}" fill="${fgHex}"/>
+    <circle cx="${parseFloat(r(p.offsetX))+cx}" cy="${parseFloat(r(p.offsetY))+cx}" r="${r(p.innerR)}" fill="${p.bgC}"/>
+  </g>`;
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+  <rect width="${size}" height="${size}" fill="${currentMode===3?p.bgC:bgHex}"/>
+  ${inner || '<!-- SVG export for this mode coming soon -->'}
+</svg>`;
+
+  const blob = new Blob([svg], {type: 'image/svg+xml'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `logo-mode${currentMode}-${Date.now()}.svg`;
+  a.click();
+}
+
+// ─────────────────────────────────────────────
+//  EXPORT PNG
+// ─────────────────────────────────────────────
+function exportPNG() {
+  // Draw at 2x for export
+  const ec = document.createElement('canvas');
+  ec.width = 1200; ec.height = 1200;
+  const ectx = ec.getContext('2d');
+
+  const savedScale = window._exportScale;
+  window._exportScale = 2;
+
+  // Draw manually at double size
+  const p = params[currentMode];
+  const effectiveBg = (currentMode === 3) ? p.bgC : bgColor;
+  ectx.fillStyle = effectiveBg;
+  ectx.fillRect(0, 0, 1200, 1200);
+  ectx.save();
+  ectx.translate(600, 600);
+  ectx.scale(2, 2);
+
+  const savedBg = bgColor;
+  switch(currentMode) {
+    case 0: drawOrbital(ectx, p); break;
+    case 1: drawSlash(ectx, p); break;
+    case 2: drawPetal(ectx, p); break;
+    case 3: drawCrescent(ectx, p); break;
+    case 4: drawArc(ectx, p); break;
+  }
+  ectx.restore();
+
+  ec.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `logo-mode${currentMode}-${Date.now()}.png`;
+    a.click();
+  }, 'image/png');
+}
+
+// ─────────────────────────────────────────────
+//  INIT / UI WIRING
+// ─────────────────────────────────────────────
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach((t, i) => t.classList.toggle('active', i === mode));
+  buildControls(mode);
+  draw();
+}
+
+function setBg(color, el) {
+  bgColor = color;
+  document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  draw();
+}
+
+// Seed gallery with one of each mode
+function seedGallery() {
+  const bgs = ['white', 'white', 'white', '#111', 'white'];
+  for (let m = 0; m < 5; m++) {
+    const snap = {
+      mode: m,
+      params: JSON.parse(JSON.stringify(params[m])),
+      bg: bgs[m],
+      id: Date.now() + m,
+    };
+    savedThumbs.push(snap);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'gallery-thumb' + (m === 0 ? ' active' : '');
+    wrap.dataset.id = snap.id;
+
+    const tc = document.createElement('canvas');
+    tc.width = 64; tc.height = 64;
+    wrap.appendChild(tc);
+
+    const savedBg2 = bgColor;
+    bgColor = snap.bg;
+    drawThumb(tc, snap.mode, snap.params, snap.bg);
+    bgColor = savedBg2;
+
+    wrap.onclick = () => {
+      document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
+      wrap.classList.add('active');
+      loadSnap(snap);
+    };
+
+    document.getElementById('gallery').appendChild(wrap);
+  }
+}
+
+buildControls(0);
+seedGallery();
+draw();
+</script>
+</body>
+</html>
